@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nyra-sheet-v3';
+const CACHE_NAME = 'nyra-sheet-v4';
 const ASSETS = [
   './NYRA_Sheet.html',
   './manifest.json',
