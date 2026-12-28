@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<meta name="theme-color" content="#1f1b2e">
+<title>NYRA machines® Sheet — Retro AI Spreadsheet</title>
+<style>
+  :root {
+    --shell: #c9b8e8;
+    --shell-dark: #8e7cc3;
+    --bezel: #181825;
+    --panel: #1f1b2e;
+    --panel-2: #120f1d;
+    --border: #4c3f73;
+    --text: #f3e8ff;
+    --muted: #b8a9d6;
+    --accent: #ec4899;
+    --accent-2: #22c55e;
+    --danger: #ef4444;
+    --cell-bg: #ffffff;
+    --cell-text: #0f172a;
+    --header-bg: #f3e8ff;
+    --selected: #ec4899;
+  }
+  body.compact-mode {
+    --shell: #0f172a;
+    --shell-dark: #1e293b;
+    --bezel: #0b1220;
+    --panel: #1e293b;
+    --panel-2: #0b1220;
+    --border: #334155;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --header-bg: #f1f5f9;
+    --selected: #3b82f6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--shell);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 8px;
+    gap: 6px;
+  }
+  .ds-frame {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    background: var(--panel-2);
+    border: 3px solid var(--shell-dark);
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    background: var(--panel);
+    border-bottom: 2px solid var(--border);
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 0.3px;
+  }
+  .brand .led {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: #38bdf8;
+    box-shadow: 0 0 8px #38bdf8;
+  }
+  .badge {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: rgba(236,72,153,0.2);
+    border: 1px solid var(--accent);
+    color: #fbcfe8;
+  }
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  button, .file-label {
+    background: #2e2647;
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 5px 9px;
+    border-radius: 7px;
+    cursor: pointer;
+    font-size: 11.5px;
+    transition: background .15s, transform .08s;
+  }
+  button:active { transform: translateY(1px); }
+  button:hover, .file-label:hover { background: #433769; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.primary:hover { background: #db2777; }
+  button.success { background: #16a34a; border-color: #16a34a; color: #fff; }
+  button.danger { background: #7f1d1d; border-color: #991b1b; color: #fecaca; }
+  input[type="file"] { display: none; }
+
+  .formula-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    background: var(--bezel);
+    border-bottom: 1px solid var(--border);
+  }
+  #cellRef {
+    width: 64px;
+    text-align: center;
+    font-weight: 700;
+    font-family: Consolas, monospace;
+    background: var(--panel);
+    color: #f9a8d4;
+    border: 1px solid var(--border);
+    padding: 4px;
+    border-radius: 5px;
+  }
+  #formulaInput {
+    flex: 1;
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 5px 8px;
+    border-radius: 5px;
+    font-family: Consolas, monospace;
+    font-size: 13px;
+    min-width: 0;
+  }
+
+  .main {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+    min-height: 0;
+  }
+  .sheet-wrap {
+    flex: 1;
+    overflow: auto;
+    background: #fff;
+    position: relative;
+    min-width: 0;
+  }
+  table.grid {
+    border-collapse: collapse;
+    table-layout: fixed;
+    user-select: none;
+  }
+  table.grid th, table.grid td {
+    border: 1px solid #cbd5e1;
+    height: 26px;
+    min-width: 90px;
+    padding: 2px 6px;
+    font-size: 12.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+  table.grid th {
+    background: var(--header-bg);
+    color: #334155;
+    font-weight: 600;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    text-align: center;
+  }
+  table.grid th.row-hdr {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    min-width: 42px;
+    width: 42px;
+    background: var(--header-bg);
+  }
+  table.grid th.corner {
+    left: 0;
+    z-index: 3;
+    min-width: 42px;
+    width: 42px;
+  }
+  table.grid td {
+    background: var(--cell-bg);
+    color: var(--cell-text);
+    cursor: cell;
+  }
+  table.grid td.selected {
+    outline: 2px solid var(--selected);
+    outline-offset: -2px;
+  }
+  table.grid td.merged-hidden { display: none; }
+  table.grid td select.cell-dd {
+    width: 100%;
+    height: 100%;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    outline: none;
+  }
+
+  .sidebar {
+    width: 360px;
+    max-width: 100%;
+    background: var(--panel);
+    border-left: 2px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .mascot-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    background: linear-gradient(90deg, rgba(236,72,153,0.18), rgba(142,124,195,0.22));
+    border-bottom: 1px solid var(--border);
+  }
+  .mascot-frame {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    border: 2px solid #f9a8d4;
+    background: #120f1d;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .mascot-frame img { width: 100%; height: 100%; object-fit: cover; }
+  .mascot-meta { flex: 1; min-width: 0; }
+  .mascot-title { font-size: 12.5px; font-weight: 700; color: #fdf2f8; }
+  .mascot-sub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .tabs { display: flex; border-bottom: 1px solid var(--border); }
+  .tab {
+    flex: 1;
+    padding: 8px;
+    text-align: center;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    border-bottom: 2px solid transparent;
+  }
+  .tab.active {
+    color: var(--text);
+    border-bottom-color: var(--accent);
+    background: rgba(236, 72, 153, 0.12);
+  }
+  .chat-log {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .msg {
+    padding: 8px 10px;
+    border-radius: 9px;
+    font-size: 12px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .msg.user { background: #3b2f63; align-self: flex-end; max-width: 90%; }
+  .msg.ai { background: var(--panel-2); border: 1px solid var(--border); align-self: flex-start; max-width: 95%; }
+  .msg.err { background: #450a0a; border: 1px solid #991b1b; color: #fecaca; }
+  .msg.ok { background: #052e16; border: 1px solid #166534; color: #bbf7d0; }
+  .msg.dbg { background: #1e1b4b; border: 1px dashed #818cf8; color: #c7d2fe; font-family: Consolas, monospace; font-size: 11px; }
+
+  .chat-input-box {
+    padding: 8px 10px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .chat-input-box textarea {
+    width: 100%;
+    height: 60px;
+    resize: none;
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 8px;
+    font-size: 12.5px;
+    font-family: inherit;
+  }
+  .chat-actions { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .settings-pane, .chart-pane {
+    padding: 12px;
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+    flex: 1;
+  }
+  .settings-pane label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+  .settings-pane input, .settings-pane select {
+    width: 100%;
+    padding: 7px 8px;
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 12.5px;
+  }
+  .sheet-tabs {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 10px;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    overflow-x: auto;
+  }
+  .sheet-tab {
+    padding: 4px 10px;
+    font-size: 12px;
+    border-radius: 5px;
+    cursor: pointer;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .sheet-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  canvas#chartCanvas { width: 100%; background: #fff; border-radius: 6px; }
+  .hint { font-size: 11px; color: var(--muted); }
+  .row-inline { display: flex; gap: 6px; align-items: center; }
+
+  /* Responsive mobile layout */
+  @media (max-width: 820px) {
+    body { padding: 3px; gap: 3px; }
+    .ds-frame { border-radius: 12px; border-width: 2px; }
+    .main { flex-direction: column; }
+    .sheet-wrap { flex: 1.1; min-height: 40vh; }
+    .sidebar {
+      width: 100%;
+      flex: 0.9;
+      min-height: 38vh;
+      border-left: none;
+      border-top: 2px solid var(--border);
+    }
+    .mascot-bar { padding: 5px 8px; }
+    .mascot-frame { width: 36px; height: 36px; border-radius: 8px; }
+    .chat-input-box textarea { height: 48px; }
+    button, .file-label { padding: 4px 7px; font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+<div class="ds-frame">
+  <header>
+    <div class="brand">
+      <span class="led"></span>
+      <span>NYRA machines® Sheet</span>
+      <span class="badge">v2 Full PWA</span>
+    </div>
+    <div class="toolbar">
+      <button id="installAppBtn" onclick="installPWA()" style="display:none;" class="primary">📲 Install</button>
+      <button onclick="undoAction()" title="Undo (25 steps)">↩ Undo</button>
+      <button onclick="addRow()">+ Γρ</button>
+      <button onclick="addCol()">+ Στ</button>
+      <button onclick="toggleFrameMode()" title="DS Retro / Compact">🕹️</button>
+      <button onclick="clearSheet()" class="danger">Clear</button>
+      <label class="file-label">📂 Import<input type="file" accept=".csv,.json" onchange="importFile(event)"></label>
+      <button onclick="exportCSV()" class="success">⬇ CSV</button>
+      <button onclick="exportJSON()" title="Save formulas, styles, merges, sheets">💾 JSON</button>
+    </div>
+  </header>
+
+  <div class="formula-bar">
+    <input id="cellRef" readonly value="A1">
+    <input id="formulaInput" placeholder="Τιμή ή τύπος (π.χ. =SUM(A1:A5), =AVG(B1:B4), =SQRT(9)) και Enter">
+  </div>
+
+  <div class="main">
+    <div class="sheet-wrap">
+      <table class="grid" id="grid"></table>
+    </div>
+
+    <aside class="sidebar">
+      <div class="mascot-bar">
+        <div class="mascot-frame" id="mascotFrame">
+          <svg id="defaultMascot" width="38" height="38" viewBox="0 0 24 24" fill="none">
+            <rect x="4" y="3" width="16" height="18" rx="7" fill="#fbcfe8" stroke="#ec4899" stroke-width="2"/>
+            <circle cx="9.5" cy="10.5" r="1.6" fill="#1e1b2e"/>
+            <circle cx="14.5" cy="10.5" r="1.6" fill="#1e1b2e"/>
+            <path d="M9.5 14.5 Q12 16.5 14.5 14.5" stroke="#1e1b2e" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+          <img id="customMascotImg" alt="NYRA Mascot" style="display:none;">
+        </div>
+        <div class="mascot-meta">
+          <div class="mascot-title">NYRA Tamagotchi / DS</div>
+          <div class="mascot-sub" id="mascotMood">Έτοιμη (Full VBA-parity + Mobile)</div>
+        </div>
+        <label class="file-label" title="Φόρτωσε εικόνα mascot">
+          🖼️ Avatar
+          <input type="file" accept="image/*" onchange="uploadMascot(event)">
+        </label>
+      </div>
+
+      <div class="tabs">
+        <div class="tab active" onclick="switchTab('chat', this)">💬 Chat</div>
+        <div class="tab" onclick="switchTab('chart', this)">📊 Chart</div>
+        <div class="tab" onclick="switchTab('settings', this)">⚙️ Config</div>
+      </div>
+
+      <div id="pane-chat" style="display:flex; flex-direction:column; flex:1; overflow:hidden;">
+        <div class="chat-log" id="chatLog">
+          <div class="msg ai">Καλώς ήρθες στο <b>NYRA machines® Sheet v2</b>!
+Νέα χαρακτηριστικά:
+• <b>Όλες οι εντολές του παλιού VBA:</b> merge/unmerge, borders, sort, cond_format, dropdown, loop_until, delete_row/col, col_width, row_height, freeze, wrap, number_format.
+• <b>💾 Save/Load JSON:</b> κρατάει τύπους, χρώματα, merges & φύλλα (και CSV export).
+• <b>Responsive layout:</b> δουλεύει άνετα και σε κινητό!</div>
+        </div>
+        <div class="chat-input-box">
+          <textarea id="promptInput" placeholder="Γράψε εντολή (Enter = send, 'undo' = αναίρεση)..."></textarea>
+          <div class="chat-actions">
+            <span class="hint" id="statusText">Έτοιμο</span>
+            <button class="primary" onclick="sendToAI()">Send ▶</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="pane-chart" class="chart-pane">
+        <div class="hint">Αυτόματα γραφήματα από το AI ή χειροκίνητη ανανέωση.</div>
+        <canvas id="chartCanvas" width="320" height="220"></canvas>
+        <button onclick="drawManualChart()">Ανανέωση (A1:B10)</button>
+      </div>
+
+      <div id="pane-settings" class="settings-pane">
+        <div>
+          <label>Groq API Key (τοπικά στον browser)</label>
+          <input id="apiKeyInput" type="password" placeholder="gsk_...">
+        </div>
+        <div>
+          <label>Μοντέλο Groq</label>
+          <select id="modelSelect">
+            <option value="openai/gpt-oss-20b">openai/gpt-oss-20b (Προεπιλογή)</option>
+            <option value="llama-3.3-70b-versatile">llama-3.3-70b-versatile</option>
+            <option value="llama-3.1-8b-instant">llama-3.1-8b-instant</option>
+          </select>
+        </div>
+        <div class="row-inline">
+          <input id="debugModeCheck" type="checkbox" style="width:auto;">
+          <label for="debugModeCheck" style="margin:0;">DEBUG_MODE (Raw JSON στο chat)</label>
+        </div>
+        <div class="row-inline">
+          <button class="primary" onclick="saveSettings()">Αποθήκευση</button>
+          <button onclick="resetMascot()">Reset Avatar</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="sheet-tabs" id="sheetTabs"></div>
+</div>
+
+<script>
+const DEFAULT_ROWS = 30;
+const DEFAULT_COLS = 12;
+
+function newSheet(name) {
+  return {
+    name,
+    rows: DEFAULT_ROWS,
+    cols: DEFAULT_COLS,
+    cells: {},      // addr -> { v, style, dropdown, note }
+    merges: [],     // { r1, c1, r2, c2 }
+    colWidths: {},  // c -> px
+    rowHeights: {}, // r -> px
+    condFormats: [],// { range, op, val, bg, color }
+    freezeRow: 0,
+    freezeCol: 0
+  };
+}
+
+let state = {
+  sheets: [newSheet('Sheet1')],
+  activeSheet: 0,
+  selected: 'A1',
+  history: []
+};
+
+function colToLetter(c) {
+  let s = ''; c++;
+  while (c > 0) {
+    let m = (c - 1) % 26;
+    s = String.fromCharCode(65 + m) + s;
+    c = Math.floor((c - 1) / 26);
+  }
+  return s;
+}
+function letterToCol(str) {
+  let n = 0;
+  for (let i = 0; i < str.length; i++) n = n * 26 + (str.charCodeAt(i) - 64);
+  return n - 1;
+}
+function parseAddr(addr) {
+  const m = /^([A-Z]+)(\d+)$/i.exec(String(addr || '').trim());
+  if (!m) return null;
+  return { c: letterToCol(m[1].toUpperCase()), r: parseInt(m[2], 10) - 1 };
+}
+function parseRangeBounds(rangeStr) {
+  const parts = String(rangeStr || '').split(':');
+  const a = parseAddr(parts[0]);
+  const b = parts[1] ? parseAddr(parts[1]) : a;
+  if (!a || !b) return null;
+  return {
+    r1: Math.min(a.r, b.r), r2: Math.max(a.r, b.r),
+    c1: Math.min(a.c, b.c), c2: Math.max(a.c, b.c)
+  };
+}
+function expandRange(rangeStr) {
+  const b = parseRangeBounds(rangeStr);
+  if (!b) return [];
+  const res = [];
+  for (let r = b.r1; r <= b.r2; r++) {
+    for (let c = b.c1; c <= b.c2; c++) {
+      res.push(colToLetter(c) + (r + 1));
+    }
+  }
+  return res;
+}
+function curSheet() { return state.sheets[state.activeSheet]; }
+function getCell(addr) { return curSheet().cells[addr] || { v: '', style: {} }; }
+function setCell(addr, v, stylePatch) {
+  const sh = curSheet();
+  if (!sh.cells[addr]) sh.cells[addr] = { v: '', style: {} };
+  if (v !== undefined) sh.cells[addr].v = String(v);
+  if (stylePatch) sh.cells[addr].style = Object.assign({}, sh.cells[addr].style, stylePatch);
+}
+function pushUndo() {
+  state.history.push(JSON.stringify(state.sheets));
+  if (state.history.length > 25) state.history.shift();
+}
+function undoAction() {
+  if (!state.history.length) return addMsg('Δεν υπάρχει προηγούμενη κατάσταση για Undo.', 'err');
+  state.sheets = JSON.parse(state.history.pop());
+  if (state.activeSheet >= state.sheets.length) state.activeSheet = 0;
+  renderAll();
+  setMood('Έγινε Undo!');
+  addMsg('Έγινε αναίρεση (Undo).', 'ok');
+}
+
+function evalFormula(raw, depth = 0) {
+  if (typeof raw !== 'string' || !raw.startsWith('=')) return raw;
+  if (depth > 8) return '#LOOP!';
+  try {
+    let expr = raw.slice(1).trim().replace(/;/g, ',');
+    expr = expr.replace(/\b(SUM|AVERAGE|AVG|MIN|MAX|COUNT)\(([^)]+)\)/gi, (_, fn, arg) => {
+      const vals = expandRange(arg).map(a => parseFloat(evalFormula(getCell(a).v, depth + 1))).filter(n => !isNaN(n));
+      if (!vals.length) return 0;
+      fn = fn.toUpperCase();
+      if (fn === 'SUM') return vals.reduce((x, y) => x + y, 0);
+      if (fn === 'AVERAGE' || fn === 'AVG') return vals.reduce((x, y) => x + y, 0) / vals.length;
+      if (fn === 'MIN') return Math.min(...vals);
+      if (fn === 'MAX') return Math.max(...vals);
+      if (fn === 'COUNT') return vals.length;
+      return 0;
+    });
+    expr = expr.replace(/\bLOG\(([^,]+),([^)]+)\)/gi, (_, x, b) => `(Math.log(${x})/Math.log(${b}))`)
+               .replace(/\bSQRT\(/gi, 'Math.sqrt(')
+               .replace(/\bLN\(/gi, 'Math.log(')
+               .replace(/\bLOG10\(/gi, 'Math.log10(')
+               .replace(/\bEXP\(/gi, 'Math.exp(')
+               .replace(/\bABS\(/gi, 'Math.abs(')
+               .replace(/\bSIN\(/gi, 'Math.sin(')
+               .replace(/\bCOS\(/gi, 'Math.cos(')
+               .replace(/\bTAN\(/gi, 'Math.tan(')
+               .replace(/\bPI\(\)/gi, 'Math.PI')
+               .replace(/\bROUND\(/gi, 'roundFn(')
+               .replace(/\^/g, '**');
+    expr = expr.replace(/\b([A-Z]{1,2}\d+)\b/g, (m) => {
+      const val = evalFormula(getCell(m).v, depth + 1);
+      const num = parseFloat(val);
+      return isNaN(num) ? 0 : num;
+    });
+    const roundFn = (x, d = 0) => Number(Math.round(x + 'e' + d) + 'e-' + d);
+    const out = Function('roundFn', '"use strict"; return (' + expr + ')')(roundFn);
+    if (typeof out === 'number' && !isFinite(out)) return '#DIV/0!';
+    return typeof out === 'number' ? Math.round(out * 10000) / 10000 : out;
+  } catch (e) {
+    return '#ERROR!';
+  }
+}
+
+function formatDisplay(val, fmt) {
+  if (!fmt) return val;
+  const num = parseFloat(val);
+  if (isNaN(num)) return val;
+  if (fmt.includes('%')) return (num * 100).toFixed(1) + '%';
+  if (fmt.includes('€')) return '€' + num.toLocaleString('el-GR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (fmt.includes('$')) return '$' + num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (fmt.includes('0.00')) return num.toFixed(2);
+  return val;
+}
+
+function checkCondFormat(addr, rawVal) {
+  const sh = curSheet();
+  const num = parseFloat(rawVal);
+  if (isNaN(num)) return null;
+  for (const cf of (sh.condFormats || [])) {
+    const b = parseRangeBounds(cf.range);
+    const p = parseAddr(addr);
+    if (!b || !p) continue;
+    if (p.r < b.r1 || p.r > b.r2 || p.c < b.c1 || p.c > b.c2) continue;
+    const t = parseFloat(cf.val);
+    let hit = false;
+    if (cf.op === '<') hit = num < t;
+    else if (cf.op === '<=') hit = num <= t;
+    else if (cf.op === '>') hit = num > t;
+    else if (cf.op === '>=') hit = num >= t;
+    else if (cf.op === '=') hit = num === t;
+    if (hit) return { bg: cf.bg, color: cf.color };
+  }
+  return null;
+}
+
+function renderGrid() {
+  const sh = curSheet();
+  const table = document.getElementById('grid');
+
+  // Merge map
+  const mergeMaster = {};
+  const mergeHidden = new Set();
+  for (const m of (sh.merges || [])) {
+    mergeMaster[`${m.r1},${m.c1}`] = { rs: m.r2 - m.r1 + 1, cs: m.c2 - m.c1 + 1 };
+    for (let r = m.r1; r <= m.r2; r++) {
+      for (let c = m.c1; c <= m.c2; c++) {
+        if (r !== m.r1 || c !== m.c1) mergeHidden.add(`${r},${c}`);
+      }
+    }
+  }
+
+  let html = '<thead><tr><th class="corner"></th>';
+  for (let c = 0; c < sh.cols; c++) {
+    const w = sh.colWidths?.[c] ? `style="width:${sh.colWidths[c]}px;min-width:${sh.colWidths[c]}px;"` : '';
+    html += `<th ${w}>${colToLetter(c)}</th>`;
+  }
+  html += '</tr></thead><tbody>';
+
+  for (let r = 0; r < sh.rows; r++) {
+    const rh = sh.rowHeights?.[r] ? `style="height:${sh.rowHeights[r]}px;"` : '';
+    html += `<tr ${rh}><th class="row-hdr">${r + 1}</th>`;
+    for (let c = 0; c < sh.cols; c++) {
+      const key = `${r},${c}`;
+      if (mergeHidden.has(key)) continue;
+      const addr = colToLetter(c) + (r + 1);
+      const cell = getCell(addr);
+      const evaled = cell.v.startsWith('=') ? evalFormula(cell.v) : cell.v;
+      const st = cell.style || {};
+      const disp = formatDisplay(evaled, st.numFmt);
+      const cf = checkCondFormat(addr, evaled);
+      const css = [
+        (cf?.bg || st.bg) ? `background:${cf?.bg || st.bg}` : '',
+        (cf?.color || st.color) ? `color:${cf?.color || st.color}` : '',
+        st.bold ? 'font-weight:700' : '',
+        st.italic ? 'font-style:italic' : '',
+        st.underline ? 'text-decoration:underline' : '',
+        st.size ? `font-size:${st.size}px` : '',
+        st.align ? `text-align:${st.align}` : '',
+        st.wrap ? 'white-space:pre-wrap;word-break:break-word' : '',
+        st.border ? 'border:1.5px solid #0f172a' : '',
+        sh.colWidths?.[c] ? `width:${sh.colWidths[c]}px;min-width:${sh.colWidths[c]}px` : ''
+      ].filter(Boolean).join(';');
+
+      const mm = mergeMaster[key];
+      const spanAttr = mm ? ` rowspan="${mm.rs}" colspan="${mm.cs}"` : '';
+      const titleAttr = cell.note ? ` title="${escapeHtml(cell.note)}"` : '';
+
+      let inner = escapeHtml(String(disp));
+      if (Array.isArray(cell.dropdown) && cell.dropdown.length) {
+        inner = `<select class="cell-dd" data-addr="${addr}">` +
+          `<option value="">—</option>` +
+          cell.dropdown.map(opt => `<option value="${escapeHtml(opt)}" ${opt === cell.v ? 'selected' : ''}>${escapeHtml(opt)}</option>`).join('') +
+          `</select>`;
+      }
+      html += `<td data-addr="${addr}"${spanAttr}${titleAttr} class="${addr === state.selected ? 'selected' : ''}" style="${css}">${inner}</td>`;
+    }
+    html += '</tr>';
+  }
+  html += '</tbody>';
+  table.innerHTML = html;
+
+  table.querySelectorAll('td').forEach(td => {
+    td.onclick = () => selectCell(td.dataset.addr);
+    td.ondblclick = () => document.getElementById('formulaInput').focus();
+  });
+  table.querySelectorAll('select.cell-dd').forEach(sel => {
+    sel.onclick = (e) => e.stopPropagation();
+    sel.onchange = (e) => {
+      pushUndo();
+      setCell(e.target.dataset.addr, e.target.value);
+      renderAll();
+    };
+  });
+}
+
+function renderTabs() {
+  const bar = document.getElementById('sheetTabs');
+  bar.innerHTML = state.sheets.map((s, i) =>
+    `<div class="sheet-tab ${i === state.activeSheet ? 'active' : ''}" onclick="switchSheet(${i})">${escapeHtml(s.name)}</div>`
+  ).join('') + `<button onclick="addSheetPrompt()">+ Φύλλο</button>`;
+}
+
+function renderAll() {
+  renderGrid();
+  renderTabs();
+  document.getElementById('cellRef').value = state.selected;
+  document.getElementById('formulaInput').value = getCell(state.selected).v;
+}
+
+function selectCell(addr) { state.selected = addr; renderAll(); }
+function switchSheet(i) { state.activeSheet = i; state.selected = 'A1'; renderAll(); }
+function addSheetPrompt() {
+  const name = prompt('Όνομα νέου φύλλου:', 'Sheet' + (state.sheets.length + 1));
+  if (!name) return;
+  pushUndo();
+  state.sheets.push(newSheet(name.trim()));
+  state.activeSheet = state.sheets.length - 1;
+  renderAll();
+}
+function addRow() { pushUndo(); curSheet().rows += 5; renderAll(); }
+function addCol() { pushUndo(); curSheet().cols += 2; renderAll(); }
+function clearSheet() {
+  if (!confirm('Καθαρισμός όλων των κελιών του τρέχοντος φύλλου;')) return;
+  pushUndo();
+  const nm = curSheet().name;
+  state.sheets[state.activeSheet] = newSheet(nm);
+  renderAll();
+}
+function toggleFrameMode() { document.body.classList.toggle('compact-mode'); }
+function setMood(txt) { document.getElementById('mascotMood').textContent = txt; }
+
+function uploadMascot(ev) {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    localStorage.setItem('nyra_mascot_img', reader.result);
+    applyMascot(reader.result);
+  };
+  reader.readAsDataURL(file);
+}
+function resetMascot() { localStorage.removeItem('nyra_mascot_img'); applyMascot(''); }
+function applyMascot(dataUrl) {
+  const img = document.getElementById('customMascotImg');
+  const svg = document.getElementById('defaultMascot');
+  if (dataUrl) { img.src = dataUrl; img.style.display = 'block'; svg.style.display = 'none'; }
+  else { img.style.display = 'none'; svg.style.display = 'block'; }
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+document.getElementById('formulaInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    pushUndo();
+    setCell(state.selected, e.target.value);
+    const p = parseAddr(state.selected);
+    if (p && p.r + 1 < curSheet().rows) state.selected = colToLetter(p.c) + (p.r + 2);
+    renderAll();
+  }
+});
+
+document.getElementById('promptInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendToAI(); }
+});
+
+function switchTab(name, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('pane-chat').style.display = name === 'chat' ? 'flex' : 'none';
+  document.getElementById('pane-chart').style.display = name === 'chart' ? 'flex' : 'none';
+  document.getElementById('pane-settings').style.display = name === 'settings' ? 'flex' : 'none';
+}
+
+function addMsg(text, cls = 'ai') {
+  const log = document.getElementById('chatLog');
+  const div = document.createElement('div');
+  div.className = 'msg ' + cls;
+  div.textContent = text;
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+}
+
+function saveSettings() {
+  localStorage.setItem('nyra_groq_key', document.getElementById('apiKeyInput').value.trim());
+  localStorage.setItem('nyra_groq_model', document.getElementById('modelSelect').value);
+  localStorage.setItem('nyra_debug_mode', document.getElementById('debugModeCheck').checked ? '1' : '0');
+  addMsg('Οι ρυθμίσεις αποθηκεύτηκαν τοπικά.', 'ok');
+}
+
+function loadSettings() {
+  document.getElementById('apiKeyInput').value = localStorage.getItem('nyra_groq_key') || '';
+  document.getElementById('modelSelect').value = localStorage.getItem('nyra_groq_model') || 'openai/gpt-oss-20b';
+  document.getElementById('debugModeCheck').checked = localStorage.getItem('nyra_debug_mode') === '1';
+  applyMascot(localStorage.getItem('nyra_mascot_img') || '');
+}
+
+function buildCompactContext() {
+  const sh = curSheet();
+  const entries = Object.entries(sh.cells).filter(([_, c]) => c.v !== '').slice(0, 120);
+  const colored = Object.entries(sh.cells).filter(([_, c]) => c.style?.bg).slice(0, 40).map(([k, c]) => `${k}(${c.style.bg})`);
+  return {
+    activeSheet: sh.name,
+    selectedCell: state.selected,
+    rows: sh.rows,
+    cols: sh.cols,
+    nonEmptyCells: Object.fromEntries(entries.map(([k, c]) => [k, c.v])),
+    coloredCells: colored
+  };
+}
+
+function sortRange(rangeStr, keyCell, dir) {
+  const b = parseRangeBounds(rangeStr);
+  const kp = parseAddr(keyCell);
+  if (!b || !kp) return;
+  const sh = curSheet();
+  const rowObjs = [];
+  for (let r = b.r1; r <= b.r2; r++) {
+    const cells = {};
+    for (let c = b.c1; c <= b.c2; c++) {
+      const addr = colToLetter(c) + (r + 1);
+      cells[c] = JSON.parse(JSON.stringify(getCell(addr)));
+    }
+    const kv = evalFormula(getCell(colToLetter(kp.c) + (r + 1)).v);
+    rowObjs.push({ kv, cells });
+  }
+  const mult = String(dir).toLowerCase() === 'desc' ? -1 : 1;
+  rowObjs.sort((a, z) => {
+    const na = parseFloat(a.kv), nz = parseFloat(z.kv);
+    if (!isNaN(na) && !isNaN(nz)) return (na - nz) * mult;
+    return String(a.kv).localeCompare(String(z.kv)) * mult;
+  });
+  rowObjs.forEach((ro, idx) => {
+    const r = b.r1 + idx;
+    for (let c = b.c1; c <= b.c2; c++) {
+      sh.cells[colToLetter(c) + (r + 1)] = ro.cells[c];
+    }
+  });
+}
+
+function deleteRowAt(rowNum) {
+  const target = parseInt(rowNum, 10) - 1;
+  if (isNaN(target) || target < 0) return;
+  const sh = curSheet();
+  const next = {};
+  for (const [addr, cell] of Object.entries(sh.cells)) {
+    const p = parseAddr(addr);
+    if (!p || p.r === target) continue;
+    const nr = p.r > target ? p.r - 1 : p.r;
+    next[colToLetter(p.c) + (nr + 1)] = cell;
+  }
+  sh.cells = next;
+}
+
+function deleteColAt(colLetter) {
+  const target = letterToCol(String(colLetter).trim().toUpperCase());
+  if (target < 0) return;
+  const sh = curSheet();
+  const next = {};
+  for (const [addr, cell] of Object.entries(sh.cells)) {
+    const p = parseAddr(addr);
+    if (!p || p.c === target) continue;
+    const nc = p.c > target ? p.c - 1 : p.c;
+    next[colToLetter(nc) + (p.r + 1)] = cell;
+  }
+  sh.cells = next;
+}
+
+function applyActions(actions) {
+  const sh = curSheet();
+  let count = 0;
+  for (const act of actions) {
+    const t = String(act.type || '').toLowerCase();
+    if (t === 'set' && act.cell) {
+      setCell(act.cell.toUpperCase(), act.value);
+      count++;
+    } else if (t === 'fill' && act.range && act.formula !== undefined) {
+      expandRange(act.range).forEach((addr, idx) => {
+        const val = String(act.formula).replace(/\{i\}/g, idx + 1).replace(/\{n\}/g, idx);
+        setCell(addr, val);
+      });
+      count++;
+    } else if (t === 'loop_until' && act.start && act.formula !== undefined && act.max !== undefined) {
+      const p = parseAddr(act.start);
+      if (p) {
+        const maxVal = parseFloat(act.max);
+        for (let i = 1; i <= 200; i++) {
+          const addr = colToLetter(p.c) + (p.r + i);
+          const f = String(act.formula).replace(/\{i\}/g, i).replace(/\{n\}/g, i - 1);
+          setCell(addr, f);
+          const ev = evalFormula(f);
+          if (typeof ev === 'string' && ev.startsWith('#')) break;
+          if (!isNaN(parseFloat(ev)) && parseFloat(ev) > maxVal) { setCell(addr, ''); break; }
+        }
+        count++;
+      }
+    } else if (t === 'style' && act.range) {
+      const patch = {};
+      if (act.bg !== undefined) patch.bg = act.bg;
+      if (act.color !== undefined) patch.color = act.color;
+      if (act.bold !== undefined) patch.bold = !!act.bold;
+      if (act.italic !== undefined) patch.italic = !!act.italic;
+      if (act.underline !== undefined) patch.underline = !!act.underline;
+      if (act.size !== undefined) patch.size = act.size;
+      if (act.align !== undefined) patch.align = act.align;
+      if (act.wrap !== undefined) patch.wrap = !!act.wrap;
+      if (act.border !== undefined) patch.border = !!act.border;
+      if (act.numFmt !== undefined) patch.numFmt = act.numFmt;
+      expandRange(act.range).forEach(addr => setCell(addr, undefined, patch));
+      count++;
+    } else if (t === 'border' && act.range) {
+      expandRange(act.range).forEach(addr => setCell(addr, undefined, { border: act.on !== false }));
+      count++;
+    } else if (t === 'merge' && act.range) {
+      const b = parseRangeBounds(act.range);
+      if (b) { sh.merges.push(b); count++; }
+    } else if (t === 'unmerge' && act.range) {
+      const b = parseRangeBounds(act.range);
+      if (b) {
+        sh.merges = sh.merges.filter(m => !(m.r1 >= b.r1 && m.r2 <= b.r2 && m.c1 >= b.c1 && m.c2 <= b.c2));
+        count++;
+      }
+    } else if (t === 'sort' && act.range && act.key) {
+      sortRange(act.range, act.key, act.dir || 'asc');
+      count++;
+    } else if (t === 'cond_format' && act.range && act.op && act.val !== undefined) {
+      sh.condFormats.push({ range: act.range, op: act.op, val: act.val, bg: act.bg || '#fecaca', color: act.color || '#7f1d1d' });
+      count++;
+    } else if (t === 'dropdown' && act.range && Array.isArray(act.items)) {
+      expandRange(act.range).forEach(addr => {
+        if (!sh.cells[addr]) sh.cells[addr] = { v: '', style: {} };
+        sh.cells[addr].dropdown = act.items.map(String);
+      });
+      count++;
+    } else if (t === 'col_width' && act.col && act.width) {
+      sh.colWidths[letterToCol(String(act.col).toUpperCase())] = Math.max(40, parseInt(act.width, 10) || 100);
+      count++;
+    } else if (t === 'row_height' && act.row && act.height) {
+      sh.rowHeights[parseInt(act.row, 10) - 1] = Math.max(18, parseInt(act.height, 10) || 26);
+      count++;
+    } else if (t === 'delete_row' && act.row) {
+      deleteRowAt(act.row);
+      count++;
+    } else if (t === 'delete_col' && act.col) {
+      deleteColAt(act.col);
+      count++;
+    } else if (t === 'clear' && act.range) {
+      expandRange(act.range).forEach(addr => { sh.cells[addr] = { v: '', style: {} }; });
+      count++;
+    } else if (t === 'add_sheet' && act.name) {
+      state.sheets.push(newSheet(String(act.name)));
+      state.activeSheet = state.sheets.length - 1;
+      count++;
+    } else if (t === 'chart' && act.range) {
+      drawChartFromRange(act.range, act.title || 'Chart');
+      count++;
+    } else if (t === 'note' && act.cell && act.text) {
+      if (!sh.cells[act.cell.toUpperCase()]) sh.cells[act.cell.toUpperCase()] = { v: '', style: {} };
+      sh.cells[act.cell.toUpperCase()].note = String(act.text);
+      count++;
+    }
+  }
+  return count;
+}
+
+async function sendToAI() {
+  const input = document.getElementById('promptInput');
+  const prompt = input.value.trim();
+  if (!prompt) return;
+  if (prompt.toLowerCase() === 'undo') { input.value = ''; return undoAction(); }
+
+  const apiKey = localStorage.getItem('nyra_groq_key') || '';
+  const model = localStorage.getItem('nyra_groq_model') || 'openai/gpt-oss-20b';
+  const debugMode = localStorage.getItem('nyra_debug_mode') === '1';
+
+  if (!apiKey) return addMsg('Βάλε πρώτα το Groq API Key σου στην καρτέλα ⚙️ Config.', 'err');
+
+  addMsg(prompt, 'user');
+  input.value = '';
+  const status = document.getElementById('statusText');
+  status.textContent = 'Σκέφτεται...';
+  setMood('Σκέφτομαι...');
+
+  const systemPrompt = `You are NYRA machines Sheet AI, a full-featured spreadsheet agent.
+Return STRICTLY valid JSON (no markdown, no backticks):
+{
+  "message": "brief reply in user's language",
+  "actions": [
+    {"type":"set","cell":"A1","value":"Sales"},
+    {"type":"fill","range":"A2:A5","formula":"Item {i}"},
+    {"type":"loop_until","start":"D5","formula":"=LOG(9^{i},10)","max":3},
+    {"type":"style","range":"A1:B1","bg":"#ec4899","color":"#ffffff","bold":true,"italic":false,"underline":false,"size":14,"align":"center","wrap":true,"border":true,"numFmt":"€#,##0.00"},
+    {"type":"border","range":"A1:C5","on":true},
+    {"type":"merge","range":"A1:C1"},
+    {"type":"unmerge","range":"A1:C1"},
+    {"type":"sort","range":"A2:C10","key":"B2","dir":"desc"},
+    {"type":"cond_format","range":"B2:B20","op":"<","val":50,"bg":"#fecaca","color":"#7f1d1d"},
+    {"type":"dropdown","range":"C2:C10","items":["Yes","No","Pending"]},
+    {"type":"col_width","col":"A","width":150},
+    {"type":"row_height","row":1,"height":36},
+    {"type":"delete_row","row":5},
+    {"type":"delete_col","col":"C"},
+    {"type":"clear","range":"A1:C5"},
+    {"type":"add_sheet","name":"Summary"},
+    {"type":"chart","range":"A1:B5","title":"Sales"},
+    {"type":"note","cell":"A1","text":"Header note"}
+  ]
+}
+Supported formulas: =SUM, =AVERAGE/=AVG, =MIN, =MAX, =COUNT, =SQRT, =LN, =LOG10, =LOG(x,base), =EXP, =ABS, =SIN, =COS, =TAN, =PI(), =ROUND, + - * / ^.
+Context: ${JSON.stringify(buildCompactContext())}`;
+
+  try {
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
+      body: JSON.stringify({
+        model,
+        temperature: 0.1,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: prompt }
+        ]
+      })
+    });
+
+    if (!res.ok) {
+      addMsg(`API Error (${res.status}): ${await res.text()}`, 'err');
+      status.textContent = 'Σφάλμα';
+      setMood('Σφάλμα API');
+      return;
+    }
+
+    const data = await res.json();
+    const raw = data.choices?.[0]?.message?.content || '{}';
+    if (debugMode) addMsg('DEBUG RAW JSON:\n' + raw, 'dbg');
+
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed.actions) && parsed.actions.length) {
+      pushUndo();
+      const n = applyActions(parsed.actions);
+      renderAll();
+      addMsg(`${parsed.message || 'Ολοκληρώθηκε!'} (${n} ενέργειες)`, 'ok');
+      setMood(`Εκτέλεσα ${n} ενέργειες!`);
+    } else {
+      addMsg(parsed.message || raw, 'ai');
+      setMood('Έτοιμη');
+    }
+    status.textContent = 'Έτοιμο';
+  } catch (err) {
+    addMsg('Σφάλμα: ' + err.message, 'err');
+    status.textContent = 'Σφάλμα';
+    setMood('Σφάλμα');
+  }
+}
+
+function drawManualChart() { drawChartFromRange('A1:B10', 'Γράφημα A1:B10'); }
+function drawChartFromRange(rangeStr, title) {
+  const canvas = document.getElementById('chartCanvas');
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const cells = expandRange(rangeStr);
+  if (!cells.length) return;
+  const rows = {};
+  cells.forEach(addr => {
+    const p = parseAddr(addr);
+    if (!rows[p.r]) rows[p.r] = [];
+    rows[p.r][p.c] = getCell(addr).v;
+  });
+  const data = Object.values(rows).map(r => {
+    const label = String(r.find(x => x !== undefined && x !== '') ?? '');
+    const nums = r.map(x => parseFloat(evalFormula(String(x || '')))).filter(n => !isNaN(n));
+    return nums.length ? { label, val: nums[nums.length - 1] } : null;
+  }).filter(Boolean);
+  if (!data.length) return;
+
+  const maxV = Math.max(...data.map(d => d.val), 1);
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 12px Segoe UI';
+  ctx.fillText(title, 12, 20);
+
+  const chartTop = 36, chartH = 145, barW = Math.max(16, (canvas.width - 40) / data.length - 8);
+  data.forEach((d, i) => {
+    const h = (d.val / maxV) * chartH;
+    const x = 20 + i * (barW + 8);
+    const y = chartTop + (chartH - h);
+    ctx.fillStyle = '#ec4899';
+    ctx.fillRect(x, y, barW, h);
+    ctx.fillStyle = '#334155';
+    ctx.font = '10px Segoe UI';
+    ctx.fillText(String(d.label).slice(0, 7), x, chartTop + chartH + 14);
+    ctx.fillText(String(d.val), x, y - 4);
+  });
+  document.querySelectorAll('.tab')[1].click();
+}
+
+function exportCSV() {
+  const sh = curSheet();
+  let csv = '';
+  for (let r = 0; r < sh.rows; r++) {
+    let row = [];
+    for (let c = 0; c < sh.cols; c++) {
+      const val = getCell(colToLetter(c) + (r + 1)).v;
+      const out = val.startsWith('=') ? evalFormula(val) : val;
+      row.push('"' + String(out).replace(/"/g, '""') + '"');
+    }
+    csv += row.join(',') + '\n';
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+  a.download = sh.name + '.csv';
+  a.click();
+}
+
+function exportJSON() {
+  const payload = JSON.stringify({ app: 'NYRA_Sheet', version: 2, sheets: state.sheets }, null, 2);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
+  a.download = 'NYRA_workbook.json';
+  a.click();
+  addMsg('Αποθηκεύτηκε το NYRA_workbook.json (με τύπους, χρώματα, merges & φύλλα).', 'ok');
+}
+
+function parseCSVLine(line) {
+  const out = []; let cur = '', inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+      else inQ = !inQ;
+    } else if (ch === ',' && !inQ) { out.push(cur); cur = ''; }
+    else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+
+function importFile(ev) {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    pushUndo();
+    if (file.name.toLowerCase().endsWith('.json')) {
+      try {
+        const obj = JSON.parse(reader.result);
+        if (Array.isArray(obj.sheets) && obj.sheets.length) {
+          state.sheets = obj.sheets;
+          state.activeSheet = 0;
+          state.selected = 'A1';
+          renderAll();
+          return addMsg(`Φορτώθηκε πλήρως το ${file.name}.`, 'ok');
+        }
+      } catch (e) { return addMsg('Μη έγκυρο JSON αρχείο.', 'err'); }
+    }
+    const lines = reader.result.split(/\r?\n/);
+    curSheet().cells = {};
+    lines.forEach((line, r) => {
+      if (!line.trim()) return;
+      parseCSVLine(line).forEach((val, c) => {
+        if (val !== '') setCell(colToLetter(c) + (r + 1), val);
+      });
+    });
+    renderAll();
+    addMsg(`Εισήχθη το ${file.name}.`, 'ok');
+  };
+  reader.readAsText(file);
+}
+
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  const btn = document.getElementById('installAppBtn');
+  if (btn) btn.style.display = 'inline-block';
+});
+async function installPWA() {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  await deferredInstallPrompt.userChoice;
+  deferredInstallPrompt = null;
+  const btn = document.getElementById('installAppBtn');
+  if (btn) btn.style.display = 'none';
+}
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
+loadSettings();
+renderAll();
+</script>
+</body>
+</html>
